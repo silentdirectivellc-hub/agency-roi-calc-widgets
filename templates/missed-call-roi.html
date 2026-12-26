@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home-service missed-call and slow-quote recovery calculator</title>
+  <meta name="description" content="Estimate lost revenue from unanswered job-site calls and delayed homeowner quotes.">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap">
+  <style>
+:root {
+  --bg: #f7f4ee;
+  --surface: #fdfbf7;
+  --raised: #efe9df;
+  --ink: #1f1b16;
+  --ink-2: #554d42;
+  --muted: #6f665a;
+  --line: rgba(31, 27, 22, 0.10);
+  --line-strong: rgba(31, 27, 22, 0.18);
+  --accent: #0f5c4d;
+  --accent-ink: #fdfbf7;
+  --accent-soft: rgba(15, 92, 77, 0.09);
+  --neg: #b42318;
+  --pos: #116b46;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --font-sans: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+body.is-embed {
+  background: transparent;
+}
+.w-shell {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 24px 16px 32px;
+}
+body.is-embed .w-shell {
+  max-width: 100%;
+  padding: 0;
+}
+.w-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+body.is-embed .w-topbar { display: none; }
+.w-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 500;
+}
+.w-brand-mark {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+}
+.w-back {
+  color: var(--ink-2);
+  text-decoration: none;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: color 140ms var(--ease);
+}
+.w-back:hover { color: var(--ink); }
+.w-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(31, 27, 22, 0.04);
+}
+.w-head {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.w-code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0.01em;
+}
+.w-title {
+  margin: 4px 0 0;
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 500;
+  color: var(--ink);
+}
+.w-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.w-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+}
+@media (max-width: 720px) {
+  .w-grid { grid-template-columns: 1fr; }
+}
+.w-inputs {
+  padding: 20px 24px 24px;
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+@media (max-width: 720px) {
+  .w-inputs { border-right: none; border-bottom: 1px solid var(--line); padding: 20px; }
+}
+.w-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.w-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.w-label {
+  font-size: 13px;
+  color: var(--ink-2);
+  font-weight: 400;
+}
+.w-val {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.w-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 4px;
+  background: var(--raised);
+  outline: none;
+  cursor: pointer;
+}
+.w-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 3px rgba(31, 27, 22, 0.22);
+  transition: transform 140ms var(--ease);
+}
+.w-range::-webkit-slider-thumb:active { transform: scale(0.95); }
+.w-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 3px rgba(31, 27, 22, 0.22);
+}
+.w-range:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.w-hint {
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.w-select {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+.w-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.w-results {
+  padding: 20px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: var(--surface);
+}
+@media (max-width: 720px) {
+  .w-results { padding: 20px; }
+}
+.w-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.w-kpi {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+.w-kpi-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.w-kpi-num {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 24px;
+  line-height: 1.1;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.w-kpi-num.is-neg { color: var(--neg); }
+.w-kpi-num.is-pos { color: var(--accent); }
+.w-kpi-meta {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.w-chart-box {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+.w-chart-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 10px;
+}
+.w-chart-title {
+  font-size: 12px;
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.w-chart-unit {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+.w-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+.w-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.w-row:last-child { border-bottom: none; padding-bottom: 0; }
+.w-row-k { color: var(--ink-2); }
+.w-row-v {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.w-cta-panel {
+  border-top: 1px solid var(--line);
+  padding: 16px 24px 20px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+@media (max-width: 720px) {
+  .w-cta-panel { padding: 16px 20px; }
+}
+.w-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.w-cta-copy {
+  font-size: 13px;
+  color: var(--ink-2);
+  max-width: 480px;
+}
+.w-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.w-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease), transform 140ms var(--ease);
+}
+.w-btn:active { transform: scale(0.98); }
+.w-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.w-btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.w-btn-primary:hover { filter: brightness(0.92); }
+.w-btn-secondary {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.w-btn-secondary:hover { background: var(--raised); }
+.w-partners {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+.w-partner {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+.w-partner-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.w-partner-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+.w-partner-desc {
+  font-size: 12px;
+  color: var(--ink-2);
+  line-height: 1.45;
+  margin: 0;
+}
+.w-partner-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: none;
+}
+.w-partner-link:hover { text-decoration: underline; }
+.w-disclosure {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+  margin: 0;
+}
+.w-plg-foot {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+body.is-embed .w-plg-foot { display: none; }
+.w-plg-foot a {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.w-plg-foot a:hover { color: var(--ink); text-decoration: underline; }
+</style>
+</head>
+<body data-widget="missed-call-roi">
+  <main class="w-shell">
+    <div class="w-topbar"><a class="w-brand" href="https://bm16-calcembed.pages.dev/"><span class="w-brand-mark">CE</span><span>CalcEmbed</span></a><a class="w-back" href="https://bm16-calcembed.pages.dev/#builder">Embed this calculator <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg></a></div>
+    <section class="w-card" aria-label="Home-service missed-call and slow-quote recovery calculator">
+      <header class="w-head">
+        <div>
+          <div class="w-code">02 · Missed-call ROI / Interactive model</div>
+          <h1 class="w-title">Home-service missed-call and slow-quote recovery calculator</h1>
+          <p class="w-sub">Estimate lost revenue from unanswered job-site calls and delayed homeowner quotes.</p>
+        </div>
+      </header>
+      <div class="w-grid">
+        <div class="w-inputs">
+          
+      <div class="w-field">
+        <div class="w-label-row"><label class="w-label" for="calls">Monthly inbound calls and inquiries</label><span class="w-val" id="callsVal">120</span></div>
+        <input class="w-range" id="calls" type="range" min="20" max="600" step="5" value="120">
+        <div class="w-hint"><span>20</span><span>600</span></div>
+      </div>
+      <div class="w-field">
+        <div class="w-label-row"><label class="w-label" for="missed">Missed or voicemail call rate</label><span class="w-val" id="missedVal">28%</span></div>
+        <input class="w-range" id="missed" type="range" min="5" max="60" step="1" value="28">
+        <div class="w-hint"><span>5%</span><span>60%</span></div>
+      </div>
+      <div class="w-field">
+        <div class="w-label-row"><label class="w-label" for="ticket">Average booked job ticket</label><span class="w-val" id="ticketVal">$2,400</span></div>
+        <input class="w-range" id="ticket" type="range" min="350" max="25000" step="50" value="2400">
+        <div class="w-hint"><span>$350</span><span>$25,000</span></div>
+      </div>
+      <div class="w-field">
+        <div class="w-label-row"><label class="w-label" for="closeRate">Estimate close rate</label><span class="w-val" id="closeRateVal">32%</span></div>
+        <input class="w-range" id="closeRate" type="range" min="10" max="65" step="1" value="32">
+        <div class="w-hint"><span>10%</span><span>65%</span></div>
+      </div>
+      <div class="w-field">
+        <div class="w-label-row"><label class="w-label" for="delay">Typical quote response delay</label><span class="w-val" id="delayVal">4 hours</span></div>
+        <select class="w-select" id="delay">
+          <option value="0.25">Under 15 minutes</option>
+          <option value="1">1 hour</option>
+          <option value="4" selected>4 hours</option>
+          <option value="24">24 hours</option>
+          <option value="48">48+ hours</option>
+        </select>
+      </div>
+    
+        </div>
+        <div class="w-results">
+          <div class="w-kpis">
+      <div class="w-kpi">
+        <div class="w-kpi-label">Annual revenue lost</div>
+        <div class="w-kpi-num is-neg" id="kpiLeak">$0</div>
+        <div class="w-kpi-meta" id="kpiMissedCount">0 missed calls / month</div>
+      </div>
+      <div class="w-kpi">
+        <div class="w-kpi-label">Recoverable annual revenue</div>
+        <div class="w-kpi-num is-pos" id="kpiRec">$0</div>
+        <div class="w-kpi-meta" id="kpiJobs">0 recovered jobs / year</div>
+      </div>
+    </div>
+          <div class="w-chart-box">
+            <div class="w-chart-head">
+              <span class="w-chart-title">Annual intake loss vs. recovery</span>
+              <span class="w-chart-unit">12-month USD</span>
+            </div>
+            <svg id="barChart" viewBox="0 0 420 96" width="100%" height="96" role="img" aria-label="Annual comparison chart"><line x1="0" y1="48" x2="420" y2="48" stroke="rgba(31,27,22,0.08)" stroke-width="1"></line><text x="0" y="14" fill="#554d42" font-size="11" font-family="IBM Plex Mono, ui-monospace, monospace">Annual intake revenue lost</text><text id="barTopVal" x="420" y="14" text-anchor="end" fill="#b42318" font-size="11" font-weight="500" font-family="IBM Plex Mono, ui-monospace, monospace">$0</text><rect x="0" y="22" width="420" height="14" rx="4" fill="#efe9df"></rect><rect id="barTopFill" x="0" y="22" width="210" height="14" rx="4" fill="#b42318"></rect><text x="0" y="66" fill="#554d42" font-size="11" font-family="IBM Plex Mono, ui-monospace, monospace">Recoverable revenue (12 mo)</text><text id="barBotVal" x="420" y="66" text-anchor="end" fill="#0f5c4d" font-size="11" font-weight="500" font-family="IBM Plex Mono, ui-monospace, monospace">$0</text><rect x="0" y="74" width="420" height="14" rx="4" fill="#efe9df"></rect><rect id="barBotFill" x="0" y="74" width="180" height="14" rx="4" fill="var(--accent)"></rect></svg>
+          </div>
+          <div class="w-breakdown">
+      <div class="w-row"><span class="w-row-k">Monthly loss from missed calls</span><span class="w-row-v" id="bdMissed">$0</span></div>
+      <div class="w-row"><span class="w-row-k">Monthly loss from slow quote follow-up</span><span class="w-row-v" id="bdSlow">$0</span></div>
+      <div class="w-row"><span class="w-row-k">Combined monthly intake leakage</span><span class="w-row-v" id="bdTotalMo">$0</span></div>
+    </div>
+        </div>
+      </div>
+      <div class="w-cta-panel">
+        
+          <div class="w-cta-row">
+            <div class="w-cta-copy">Verified home-service intake, instant quoting, and appointment-booking tools</div>
+            <div class="w-cta-actions">
+              <a id="customCtaBtn" class="w-btn w-btn-primary" href="#" hidden target="_blank" rel="noopener"><span class="cta-text">Request intake audit</span> <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg></a>
+            </div>
+          </div>
+          <div id="partnerStack">
+            <div class="w-partners"><div class="w-partner"><div><div class="w-partner-name"><span>OnCrew</span><span class="w-partner-tag">Partner</span></div><p class="w-partner-desc">24/7 phone answering and estimate booking while field crews are on active job sites</p></div><a class="w-partner-link" href="https://go.silentdirectivellc.com/t/oncrew?src=bm16_missed_call" target="_blank" rel="noopener noreferrer sponsored">Inspect OnCrew <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg></a></div><div class="w-partner"><div><div class="w-partner-name"><span>QuoteIQ</span><span class="w-partner-tag">Partner</span></div><p class="w-partner-desc">Same-hour estimating, quote follow-up automation, and field CRM for home-service trades</p></div><a class="w-partner-link" href="https://go.silentdirectivellc.com/t/quoteiq?src=bm16_missed_call" target="_blank" rel="noopener noreferrer sponsored">Inspect QuoteIQ <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg></a></div><div class="w-partner"><div><div class="w-partner-name"><span>ClientSwing LLC</span><span class="w-partner-tag">Partner</span></div><p class="w-partner-desc">Local homeowner appointment scheduling and follow-up on a month-to-month structure</p></div><a class="w-partner-link" href="https://go.silentdirectivellc.com/t/clientswing?src=bm16_missed_call" target="_blank" rel="noopener noreferrer sponsored">Inspect ClientSwing <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg></a></div></div>
+            <p class="w-disclosure" style="margin-top:10px">Disclosure (FTC 16 CFR Part 255): Silent Directive LLC may earn a referral commission if you sign up through partner links shown above, at no additional cost to you.</p>
+          </div>
+        
+      </div>
+    </section>
+    <div class="w-plg-foot"><span>Zero-dependency calculator widget</span><a href="https://bm16-calcembed.pages.dev/?ref=widget_missed-call-roi" target="_blank" rel="noopener">Powered by CalcEmbed</a></div>
+  </main>
+  <script>
+(function() {
+  var params = new URLSearchParams(window.location.search);
+  if (params.get('embed') === '1') {
+    document.body.classList.add('is-embed');
+  }
+  var accent = params.get('accent') || '';
+  if (/^#[0-9a-fA-F]{6}$/.test(accent)) {
+    document.documentElement.style.setProperty('--accent', accent);
+    var r = parseInt(accent.slice(1, 3), 16);
+    var g = parseInt(accent.slice(3, 5), 16);
+    var b = parseInt(accent.slice(5, 7), 16);
+    var luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    document.documentElement.style.setProperty('--accent-ink', luma > 0.62 ? '#1f1b16' : '#fdfbf7');
+  }
+  var ctaUrl = params.get('cta') || '';
+  var ctaLabel = (params.get('cta_label') || '').replace(/[<>]/g, '').trim().slice(0, 48);
+  var customCtaEl = document.getElementById('customCtaBtn');
+  if (customCtaEl && (/^https:\/\//i.test(ctaUrl) || /^mailto:/i.test(ctaUrl))) {
+    customCtaEl.href = ctaUrl;
+    customCtaEl.hidden = false;
+    if (ctaLabel) {
+      var lblSpan = customCtaEl.querySelector('.cta-text');
+      if (lblSpan) lblSpan.textContent = ctaLabel;
+    }
+    var partnerBlock = document.getElementById('partnerStack');
+    if (partnerBlock && params.get('hide_partners') === '1') {
+      partnerBlock.hidden = true;
+    }
+  }
+  window.calcFmtUSD = function(n) {
+    var v = Math.round(Number(n) || 0);
+    return '$' + v.toLocaleString('en-US');
+  };
+  window.calcPostHeight = function() {
+    if (!window.parent || window.parent === window) return;
+    var h = Math.ceil(document.documentElement.scrollHeight);
+    window.parent.postMessage({ type: 'calcembed:resize', widget: document.body.dataset.widget || '', height: h }, '*');
+  };
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(window.calcPostHeight).observe(document.body);
+  }
+  window.addEventListener('load', window.calcPostHeight);
+})();
+</script>
+  <script>
+    (function() {
+      var ids = ['calls', 'missed', 'ticket', 'closeRate', 'delay'];
+      var delayLabels = {'0.25': 'Under 15 min', '1': '1 hour', '4': '4 hours', '24': '24 hours', '48': '48+ hours'};
+      function update() {
+        var calls = Number(document.getElementById('calls').value);
+        var missedPct = Number(document.getElementById('missed').value);
+        var ticket = Number(document.getElementById('ticket').value);
+        var closePct = Number(document.getElementById('closeRate').value);
+        var delayHrs = Number(document.getElementById('delay').value);
+
+        document.getElementById('callsVal').textContent = calls.toLocaleString('en-US');
+        document.getElementById('missedVal').textContent = missedPct + '%';
+        document.getElementById('ticketVal').textContent = window.calcFmtUSD(ticket);
+        document.getElementById('closeRateVal').textContent = closePct + '%';
+        document.getElementById('delayVal').textContent = delayLabels[String(delayHrs)] || (delayHrs + ' hours');
+
+        var missedMo = Math.round(calls * (missedPct / 100));
+        var missedRevMo = missedMo * (closePct / 100) * ticket * 0.65;
+        var decay = delayHrs <= 0.25 ? 0.04 : delayHrs <= 1 ? 0.12 : delayHrs <= 4 ? 0.22 : delayHrs <= 24 ? 0.34 : 0.45;
+        var answered = Math.max(0, calls - missedMo);
+        var slowLossMo = answered * (closePct / 100) * ticket * decay;
+        var totalMo = missedRevMo + slowLossMo;
+        var annualLeak = totalMo * 12;
+        var recAnnual = ((missedRevMo * 0.72) + (slowLossMo * 0.55)) * 12;
+        var jobsYr = Math.round(recAnnual / Math.max(ticket, 1));
+
+        document.getElementById('kpiLeak').textContent = window.calcFmtUSD(annualLeak);
+        document.getElementById('kpiMissedCount').textContent = missedMo + ' missed calls / month';
+        document.getElementById('kpiRec').textContent = window.calcFmtUSD(recAnnual);
+        document.getElementById('kpiJobs').textContent = jobsYr.toLocaleString('en-US') + ' recovered jobs / year';
+        document.getElementById('bdMissed').textContent = window.calcFmtUSD(missedRevMo);
+        document.getElementById('bdSlow').textContent = window.calcFmtUSD(slowLossMo);
+        document.getElementById('bdTotalMo').textContent = window.calcFmtUSD(totalMo);
+
+        var maxV = Math.max(annualLeak, recAnnual, 1);
+        document.getElementById('barTopVal').textContent = window.calcFmtUSD(annualLeak);
+        document.getElementById('barBotVal').textContent = window.calcFmtUSD(recAnnual);
+        document.getElementById('barTopFill').setAttribute('width', String(Math.max(12, Math.round((annualLeak / maxV) * 420))));
+        document.getElementById('barBotFill').setAttribute('width', String(Math.max(12, Math.round((recAnnual / maxV) * 420))));
+        window.calcPostHeight();
+      }
+      ids.forEach(function(id) { document.getElementById(id).addEventListener('input', update); document.getElementById(id).addEventListener('change', update); });
+      update();
+    })();
+    </script>
+</body>
+</html>
